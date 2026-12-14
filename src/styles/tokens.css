@@ -1,0 +1,99 @@
+/* Shared colors, fonts, and spacing. */
+@font-face {
+  font-family: "Mada";
+  src: url("/fonts/SF-Mada-Normal%20(1).ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Mada";
+  src: url("/fonts/SF-Mada-Bold%20(1).ttf") format("truetype");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Thmanyah Sans";
+  src: url("/fonts/thmanyahsans-Light.otf") format("opentype");
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Thmanyah Sans";
+  src: url("/fonts/thmanyahsans-Regular.otf") format("opentype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Thmanyah Sans";
+  src: url("/fonts/thmanyahsans-Medium.otf") format("opentype");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Thmanyah Sans";
+  src: url("/fonts/thmanyahsans-Bold.otf") format("opentype");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Thmanyah Sans";
+  src: url("/fonts/thmanyahsans-Black.otf") format("opentype");
+  font-style: normal;
+  font-weight: 900;
+  font-display: swap;
+}
+:root {
+  color-scheme: light;
+  font-family: "Thmanyah Sans", Arial, sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  /* Official Taneen brand colors */
+  --color-lemon-yellow: #ffea1e;
+  --color-golden-yellow: #f8c41e;
+  --color-honey-gold: #ebaa2f;
+  --color-olive-green: #6e8f2a;
+  --color-deep-forest-green: #2f4a1f;
+  --color-dark-brown: #4b2f0d;
+  --color-black: #000000;
+  /* Functional surfaces and text */
+  --color-cream: #fbf9f1;
+  --color-surface: #fffefa;
+  --color-ink: #241f16;
+  --color-muted: #625b4f;
+  --color-border: #e5dfd0;
+  --color-focus: #2f4a1f;
+  /* Typography */
+  --font-heading: "Mada", Arial, sans-serif;
+  --font-interface: "Thmanyah Sans", Arial, sans-serif;
+  --font-weight-light: 300;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-bold: 700;
+  --font-weight-black: 900;
+  /* Spacing scale */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4rem;
+  /* Shape, depth, and motion */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-pill: 999px;
+  --shadow-soft: 0 8px 30px rgb(47 38 20 / 8%);
+  --transition-base: 180ms ease;
+  color: var(--color-ink);
+  background: var(--color-cream);
+}

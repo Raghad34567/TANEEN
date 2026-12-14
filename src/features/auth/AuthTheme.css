@@ -1,0 +1,39 @@
+/* Account page theme and mobile layout. */
+.auth-page.auth-page {
+  justify-items: center;
+  align-content: center;
+  min-height: 100svh;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: clamp(1rem, 4vh, 2rem);
+}
+.auth-page .auth-card {
+  width: min(100%, 500px);
+  margin-inline: auto;
+}
+.auth-page .auth-form input {
+  border-color: #dce5df;
+}
+.auth-page .auth-form input:focus {
+  border-color: var(--color-olive-green);
+}
+.auth-page .auth-options {
+  flex-wrap: wrap;
+}
+.auth-page .auth-home-link:focus-visible,
+.auth-page .auth-text-button:focus-visible,
+.auth-page .auth-password-toggle:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
+}
+@media (max-width: 600px) {
+  .auth-page.auth-page {
+    justify-items: center;
+    padding: 1rem;
+  }
+  .auth-page .auth-card {
+    width: 100%;
+    max-width: 500px;
+    margin-inline: auto;
+  }
+}

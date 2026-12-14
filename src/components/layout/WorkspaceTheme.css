@@ -1,0 +1,93 @@
+/* Workspace theme overrides. */
+.workspace .page-stack {
+  color: var(--color-ink);
+}
+.workspace .panel,
+.workspace .stat-card,
+.workspace .apiary-card,
+.workspace .shortcut-card,
+.workspace .table-wrap,
+.workspace .modal-card,
+.workspace .inspection-form,
+.workspace .search-box,
+.workspace .apiary-mini {
+  background-color: #fff;
+}
+.workspace .compact-row {
+  border-color: #edf1ee;
+}
+.workspace .apiary-card__metrics {
+  border-color: #e9eeea;
+}
+.workspace th,
+.workspace td {
+  border-color: #e9eeea;
+}
+.workspace th {
+  background: #f7f9f7;
+}
+.workspace .modal-close {
+  background: #f0f4f1;
+}
+.workspace .alert-detail {
+  background: #f5f8f6;
+}
+.workspace .filter-hint {
+  color: #694913;
+  background: #fff7e5;
+}
+.workspace .inspection-guidance {
+  background: #f7f9f7;
+}
+.workspace .inspection-detail-grid > div {
+  background: #f2f6f3;
+}
+.workspace .sidebar-note {
+  background: #f5f8f6;
+}
+.workspace .sidebar-link.is-active {
+  background: #eaf1eb;
+}
+.workspace .app-input,
+.workspace .app-select,
+.workspace .app-textarea,
+.workspace .status-select {
+  border-color: #dce5df;
+}
+.workspace .app-button--secondary:hover,
+.workspace .icon-action:hover {
+  border-color: var(--color-olive-green);
+  background: #f5f8f6;
+}
+.workspace .shortcut-card:hover,
+.workspace .apiary-mini:hover {
+  box-shadow: 0 10px 28px rgb(47 74 31 / 9%);
+}
+.workspace .badge--high {
+  color: #8a3023;
+  background: #fae7e2;
+}
+.workspace .badge--medium,
+.workspace .badge--warning {
+  color: #805500;
+  background: #fff1d1;
+}
+.workspace .badge--low,
+.workspace .badge--healthy {
+  color: #35551e;
+  background: #eaf0e1;
+}
+.workspace-loading {
+  padding: 2rem;
+  color: var(--color-muted);
+  text-align: center;
+}
+@media (prefers-reduced-motion: reduce) {
+  .workspace *,
+  .workspace *::before,
+  .workspace *::after {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+  }
+}
