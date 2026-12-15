@@ -193,12 +193,7 @@ export default function AuthPage({ mode = 'login' }) {
                     />
 
                     {registering && (
-                        <>
-                            <p className="password-hint">
-                                استخدم ٦ أحرف على الأقل، واختر كلمة مرور
-                                لا تستخدمها في مواقع أخرى.
-                            </p>
-
+                        <>                        
                             <PasswordField
                                 label="تأكيد كلمة المرور"
                                 name="confirm"
