@@ -1,9 +1,11 @@
 
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { Cloud, Pencil, Trash2, Bell } from 'lucide-react';
 
 import { useAppData } from '../../context/appDataContext';
 import { getWeather } from '../../services/weatherService';
+import { useDialog } from '../../components/common/useDialog';
 
 import {
     Badge,
@@ -14,25 +16,26 @@ import {
 import {
     id,
     dateText,
-    alertStatus,
-    hiveStatusLabel
+    alertStatus
 } from './workspaceUtils';
 
 import './workspace.css';
-import { useDialog } from '../../components/common/useDialog';
 
-// Display current weather
+// Display current weather.
 function WeatherCard({ apiary }) {
+
     const [weather, setWeather] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
 
-    // Load weather for the selected location
     useEffect(() => {
+
         const controller = new AbortController();
 
         async function loadWeather() {
+
             try {
+
                 const data = await getWeather({
                     coordinates: apiary.coordinates,
                     signal: controller.signal
@@ -41,7 +44,9 @@ function WeatherCard({ apiary }) {
                 if (!controller.signal.aborted) {
                     setWeather(data);
                 }
+
             } catch (error) {
+
                 if (!controller.signal.aborted) {
                     setError(
                         error instanceof TypeError
@@ -49,36 +54,48 @@ function WeatherCard({ apiary }) {
                             : error.message
                     );
                 }
+
             } finally {
+
                 if (!controller.signal.aborted) {
                     setLoading(false);
                 }
+
             }
+
         }
 
         loadWeather();
 
         return () => controller.abort();
+
     }, [apiary.coordinates]);
 
     return (
         <section className="weather-card" aria-live="polite">
+
             <div>
+
                 <span className="eyebrow">
                     الطقس في موقع المنحل
                 </span>
 
                 {loading ? (
+
                     <>
                         <h2>جارٍ تحميل الطقس...</h2>
                         <p>جارٍ جلب بيانات الطقس.</p>
                     </>
+
                 ) : error ? (
+
                     <>
                         <h2>الطقس غير متاح حاليًا</h2>
                         <p>{error}</p>
                     </>
+
                 ) : weather ? (
+
                     <>
                         <h2>
                             {weather.condition} · {weather.temperature}°م
@@ -102,52 +119,67 @@ function WeatherCard({ apiary }) {
                             </a>
                         </small>
                     </>
+
                 ) : null}
+
             </div>
 
             <span className="weather-icon" aria-hidden="true">
-                ☁
+                <Cloud size={46} />
             </span>
+
         </section>
     );
 }
 
-// Add or edit a hive
-function HiveForm({ hive, activeAlert, onSave, onClose }) {
+// Add or edit a hive.
+function HiveForm({ hive, onSave, onClose }) {
+
     const dialogRef = useDialog(onClose);
     const [formError, setFormError] = useState('');
 
-    // Validate and save the hive
     function submit(event) {
+
         event.preventDefault();
 
         const data = new FormData(event.currentTarget);
-        const name = String(data.get('name')).trim();
+
+        const name = String(
+            data.get('name') || ''
+        ).trim();
 
         if (!name) {
-            setFormError('أدخل اسم الخلية.');
+            setFormError('أدخل اسم أو رقم الخلية.');
             return;
         }
 
         onSave({
             ...hive,
-            name,
-            queen: String(data.get('queen')).trim() || 'غير محدد',
-            status: activeAlert ? hive.status : String(data.get('status'))
+            name
         });
+
     }
 
     return (
         <div
             className="modal-backdrop"
             role="presentation"
-            onMouseDown={(event) => {
+            onMouseDown={event => {
                 if (event.target === event.currentTarget) {
                     onClose();
                 }
             }}
         >
-            <form ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="hive-form-title" tabIndex={-1} className="modal-card" onSubmit={submit}>
+
+            <form
+                ref={dialogRef}
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="hive-form-title"
+                tabIndex={-1}
+                className="modal-card"
+                onSubmit={submit}
+            >
 
                 <button
                     type="button"
@@ -176,36 +208,15 @@ function HiveForm({ hive, activeAlert, onSave, onClose }) {
                         placeholder="خلية ١٠٣"
                         required
                     />
+
                 </label>
 
-                <label className="form-field">
-                    سنة الملكة
+                {formError && (
+                    <p className="form-error" role="alert">
+                        {formError}
+                    </p>
+                )}
 
-                    <input
-                        className="app-input"
-                        name="queen"
-                        defaultValue={hive?.queen || ''}
-                        placeholder="اختياري"
-                    />
-                </label>
-
-                <label className="form-field">
-                    الحالة
-
-                    <select
-                        className="app-select"
-                        name="status"
-                        defaultValue={hive?.status || 'healthy'}
-                        disabled={activeAlert}
-                    >
-                        <option value="healthy">مستقرة</option>
-                        <option value="warning">تحتاج متابعة</option>
-                        <option value="attention">تتطلب فحصًا</option>
-                    </select>
-                </label>
-
-                {activeAlert && <p>حدّث حالة الخلية من خلال تسجيل فحص للتنبيه النشط.</p>}
-                {formError && <p className="form-error" role="alert">{formError}</p>}
                 <div className="form-actions">
 
                     <button
@@ -224,12 +235,16 @@ function HiveForm({ hive, activeAlert, onSave, onClose }) {
                     </button>
 
                 </div>
+
             </form>
+
         </div>
     );
 }
 
+// Display apiary details and manage hives.
 export function ApiaryDetailPage() {
+
     const { apiaryId } = useParams();
 
     const {
@@ -242,60 +257,102 @@ export function ApiaryDetailPage() {
 
     const [hiveForm, setHiveForm] = useState(null);
 
-    // Find the selected apiary
     const apiary = apiaries.find(
         item => item.id === apiaryId
     );
 
     if (!apiary) {
+
         return (
             <div className="page-stack">
+
                 <PageTitle title="المنحل غير موجود" />
 
                 <Link to="/apiaries">
                     العودة إلى المناحل
                 </Link>
+
             </div>
         );
+
     }
 
-    // Save a new or existing hive
+    // Save a new or existing hive.
     function saveHive(record) {
+
         const newId = record.id || id();
+
         setApiaries(old =>
             old.map(item => {
+
                 if (item.id !== apiary.id) {
                     return item;
                 }
 
                 const hives = record.id
+
                     ? item.hives.map(hive =>
                         hive.id === record.id
-                            ? { ...hive, ...record }
+                            ? { ...hive, name: record.name }
                             : hive
                     )
-                    : [...item.hives, { ...record, id: newId }];
+
+                    : [
+                        ...item.hives,
+                        {
+                            id: newId,
+                            name: record.name,
+                            status: 'healthy'
+                        }
+                    ];
 
                 return { ...item, hives };
+
             })
         );
 
         setHiveForm(null);
+
     }
 
-    // Delete a hive and its related records
+    // Delete the hive and its related records.
     function removeHive(hive) {
-        if (!window.confirm(`حذف ${hive.name} وسجلاتها المرتبطة؟`)) {
+
+        if (!window.confirm(
+            `حذف ${hive.name} وسجلاتها المرتبطة؟`
+        )) {
             return;
         }
 
         updateWorkspace(old => ({
-            apiaries: old.apiaries.map(item => item.id === apiary.id ? {
-                ...item, hives: item.hives.filter(current => current.id !== hive.id)
-            } : item),
-            alerts: old.alerts.filter(item => !(item.apiaryId === apiary.id && item.hiveId === hive.id)),
-            inspections: old.inspections.filter(item => !(item.apiaryId === apiary.id && item.hiveId === hive.id))
+
+            apiaries: old.apiaries.map(item =>
+                item.id === apiary.id
+                    ? {
+                        ...item,
+                        hives: item.hives.filter(
+                            current => current.id !== hive.id
+                        )
+                    }
+                    : item
+            ),
+
+            alerts: old.alerts.filter(item =>
+                !(
+                    item.apiaryId === apiary.id &&
+                    item.hiveId === hive.id
+                )
+            ),
+
+            inspections: old.inspections.filter(item =>
+                !(
+                    item.apiaryId === apiary.id &&
+                    item.hiveId === hive.id
+                )
+            )
+
         }));
+
     }
 
     return (
@@ -315,30 +372,23 @@ export function ApiaryDetailPage() {
                             : ''
                     }`
                 }
-                action={
-                    <Link
-                        className="app-button app-button--secondary"
-                        to={`/inspections?apiaryId=${apiary.id}`}
-                    >
-                        ＋ تسجيل فحص
-                    </Link>
-                }
             />
 
-            {/* Weather information */}
             <WeatherCard
                 key={`${apiary.id}-${apiary.coordinates}`}
                 apiary={apiary}
             />
 
-            {/* Hive section */}
             <div className="section-heading">
+
                 <div>
+
                     <h2>الخلايا</h2>
 
                     <p>
                         {apiary.hives.length} خلايا مسجلة في هذا المنحل
                     </p>
+
                 </div>
 
                 <button
@@ -347,12 +397,15 @@ export function ApiaryDetailPage() {
                 >
                     ＋ إضافة خلية
                 </button>
+
             </div>
 
-            {/* Hive table */}
             {apiary.hives.length > 0 ? (
+
                 <div className="table-wrap">
+
                     <table>
+
                         <thead>
                             <tr>
                                 <th>الخلية</th>
@@ -364,49 +417,54 @@ export function ApiaryDetailPage() {
                         </thead>
 
                         <tbody>
+
                             {apiary.hives.map(hive => {
 
-                                // Find the latest inspection
                                 const last = inspections
+
                                     .filter(item =>
                                         item.hiveId === hive.id &&
                                         item.apiaryId === apiary.id
                                     )
+
                                     .sort((a, b) =>
                                         String(b.date).localeCompare(
                                             String(a.date)
                                         )
                                     )[0];
 
-                                // Find active alerts
                                 const hiveAlerts = alerts.filter(alert =>
                                     alert.hiveId === hive.id &&
                                     alert.apiaryId === apiary.id &&
                                     alertStatus(alert) !== 'resolved'
                                 );
 
+                                const hasActiveAlert =
+                                    hiveAlerts.length > 0;
+
                                 return (
                                     <tr key={hive.id}>
 
                                         <td>
                                             <strong>{hive.name}</strong>
-
-                                            <small>
-                                                الملكة: {hive.queen || 'غير محدد'}
-                                            </small>
                                         </td>
 
                                         <td>
+
                                             <Badge
                                                 tone={
-                                                    hive.status === 'healthy'
-                                                        ? 'healthy'
-                                                        : 'warning'
+                                                    hasActiveAlert
+                                                        ? 'warning'
+                                                        : 'healthy'
                                                 }
                                             >
-                                                {hiveStatusLabel[hive.status] ||
-                                                    'غير محددة'}
+
+                                                {hasActiveAlert
+                                                    ? 'تحتاج متابعة'
+                                                    : 'مستقرة'}
+
                                             </Badge>
+
                                         </td>
 
                                         <td>
@@ -416,53 +474,67 @@ export function ApiaryDetailPage() {
                                         </td>
 
                                         <td>
-                                            {hiveAlerts.length > 0 ? (
+
+                                            {hasActiveAlert ? (
+
                                                 <Link
-                                                    to={`/alerts?apiaryId=${apiary.id}&hiveId=${hive.id}`}
+                                                    className="icon-action inspection-alert-link"
+                                                    to={`/alerts?apiaryId=${encodeURIComponent(apiary.id)}&hiveId=${encodeURIComponent(hive.id)}&status=active`}
+                                                    aria-label="عرض تنبيهات الخلية النشطة"
+                                                    title="عرض تنبيهات الخلية النشطة"
                                                 >
-                                                    {hiveAlerts.length} · عرض
+
+                                                    <Bell size={18} />
+
                                                 </Link>
+
                                             ) : (
+
                                                 'لا يوجد'
+
                                             )}
+
                                         </td>
 
                                         <td>
+
                                             <div className="table-actions">
 
-                                                <Link
-                                                    className="app-button app-button--secondary"
-                                                    to={`/inspections?apiaryId=${apiary.id}&hiveId=${hive.id}`}
-                                                >
-                                                    تسجيل فحص
-                                                </Link>
-
                                                 <button
+                                                    type="button"
                                                     className="icon-action"
                                                     onClick={() => setHiveForm(hive)}
                                                     aria-label={`تعديل ${hive.name}`}
                                                 >
-                                                    ✎
+                                                    <Pencil size={18} />
                                                 </button>
 
                                                 <button
+                                                    type="button"
                                                     className="icon-action icon-action--danger"
                                                     onClick={() => removeHive(hive)}
                                                     aria-label={`حذف ${hive.name}`}
                                                 >
-                                                    ⌫
+                                                    <Trash2 size={18} />
                                                 </button>
 
                                             </div>
+
                                         </td>
 
                                     </tr>
                                 );
+
                             })}
+
                         </tbody>
+
                     </table>
+
                 </div>
+
             ) : (
+
                 <EmptyState
                     title="لا توجد خلايا بعد"
                     text="أضف خلية إلى هذا المنحل للبدء بالمتابعة."
@@ -475,16 +547,17 @@ export function ApiaryDetailPage() {
                         </button>
                     }
                 />
+
             )}
 
-            {/* Hive form */}
             {hiveForm !== null && (
+
                 <HiveForm
                     hive={hiveForm.id ? hiveForm : null}
-                    activeAlert={alerts.some(alert => alert.hiveId === hiveForm.id && alert.apiaryId === apiary.id && alertStatus(alert) !== 'resolved')}
                     onSave={saveHive}
                     onClose={() => setHiveForm(null)}
                 />
+
             )}
 
         </div>

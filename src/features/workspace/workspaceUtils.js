@@ -1,5 +1,4 @@
 // Shared labels and helper functions.
-export const severityLabel = { high: 'مرتفع', medium: 'متوسط', low: 'منخفض' };
 export const hiveStatusLabel = { healthy: 'مستقرة', warning: 'تحتاج متابعة', attention: 'تتطلب فحصًا' };
 export const followUpLabel = { new: 'جديد', open: 'جديد', in_progress: 'قيد المعالجة', resolved: 'تمت المعالجة' };
 export const dateText = (value) => {

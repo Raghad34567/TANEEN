@@ -1,22 +1,50 @@
 
 import { useState } from 'react';
+import {
+    House,
+    Boxes,
+    Bell,
+    ClipboardList,
+    LogOut,
+    Menu,
+    CircleAlert
+} from 'lucide-react';
+
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/authContext';
 import { useAppData } from '../../context/appDataContext';
-import iconLogo from '../../assets/brand/icon_logo_svg.svg';
+
+import taneenLogo from '../../assets/brand/taneen_logo_svg.svg';
 
 import './WorkspaceLayout.css';
 import './WorkspaceTheme.css';
 
 // Sidebar navigation links
 const links = [
-    { to: '/dashboard', label: 'الرئيسية', icon: '⌂' },
-    { to: '/apiaries', label: 'المناحل والخلايا', icon: '⬡' },
-    { to: '/alerts', label: 'التنبيهات', icon: '♧' },
-    { to: '/inspections', label: 'سجل الفحوصات', icon: '☷' }
+    {
+        to: '/dashboard',
+        label: 'لوحة التحكم',
+        icon: <House size={21} />
+    },
+    {
+        to: '/apiaries',
+        label: 'المناحل والخلايا',
+        icon: <Boxes size={21} />
+    },
+    {
+        to: '/alerts',
+        label: 'التنبيهات',
+        icon: <Bell size={21} />
+    },
+    {
+        to: '/inspections',
+        label: 'سجل الفحوصات',
+        icon: <ClipboardList size={21} />
+    }
 ];
 
 export default function WorkspaceLayout() {
+
     const [open, setOpen] = useState(false);
     const [signingOut, setSigningOut] = useState(false);
     const [error, setError] = useState('');
@@ -31,16 +59,23 @@ export default function WorkspaceLayout() {
 
     // Sign out and return to the home page
     async function signOut() {
+
         setError('');
         setSigningOut(true);
 
         try {
+
             await logout();
             navigate('/', { replace: true });
+
         } catch {
+
             setError('تعذر تسجيل الخروج. حاول مرة أخرى.');
+
         } finally {
+
             setSigningOut(false);
+
         }
     }
 
@@ -59,9 +94,16 @@ export default function WorkspaceLayout() {
             {/* Sidebar */}
             <aside className={`sidebar${open ? ' sidebar--open' : ''}`}>
 
-                <NavLink className="sidebar-brand" to="/dashboard">
-                    <img src={iconLogo} alt="" />
-                    <span>طنين</span>
+                {/* Taneen full logo */}
+                <NavLink
+                    className="sidebar-brand"
+                    to="/dashboard"
+                    onClick={() => setOpen(false)}
+                >
+                    <img
+                        src={taneenLogo}
+                        alt="طنين"
+                    />
                 </NavLink>
 
                 <div className="sidebar-label">
@@ -69,9 +111,13 @@ export default function WorkspaceLayout() {
                 </div>
 
                 {/* Navigation menu */}
-                <nav className="sidebar-nav" aria-label="قائمة المنصة">
+                <nav
+                    className="sidebar-nav"
+                    aria-label="قائمة المنصة"
+                >
 
-                    {links.map((link) => (
+                    {links.map(link => (
+
                         <NavLink
                             key={link.to}
                             to={link.to}
@@ -80,12 +126,15 @@ export default function WorkspaceLayout() {
                                 `sidebar-link${isActive ? ' is-active' : ''}`
                             }
                         >
+
                             <span aria-hidden="true">
                                 {link.icon}
                             </span>
 
                             {link.label}
+
                         </NavLink>
+
                     ))}
 
                 </nav>
@@ -93,33 +142,28 @@ export default function WorkspaceLayout() {
                 {/* Sidebar footer */}
                 <div className="sidebar-bottom">
 
-                    <div className="sidebar-note">
-                        <span>🌿</span>
-                        <strong>رعاية تبدأ بالمعرفة</strong>
-                        <small>تابع خلاياك بثقة كل يوم</small>
-                    </div>
-
-                    <Link
-                        className="sidebar-home"
-                        to="/"
-                        onClick={() => setOpen(false)}
-                    >
-                        ← العودة إلى الموقع الرئيسي
-                    </Link>
-
-                    {/* Logout button */}
                     <button
                         className="sidebar-logout"
                         onClick={signOut}
                         disabled={signingOut}
                     >
+
                         {signingOut
                             ? 'جارٍ تسجيل الخروج...'
-                            : '↪ تسجيل الخروج'}
+                            : (
+                                <>
+                                    <LogOut size={18} />
+                                    تسجيل الخروج
+                                </>
+                            )}
+
                     </button>
 
                     {error && (
-                        <p role="alert" className="form-error">
+                        <p
+                            role="alert"
+                            className="form-error"
+                        >
                             {error}
                         </p>
                     )}
@@ -139,13 +183,8 @@ export default function WorkspaceLayout() {
                         onClick={() => setOpen(true)}
                         aria-label="فتح القائمة"
                     >
-                        ☰
+                        <Menu size={24} />
                     </button>
-
-                    <div className="topbar-context">
-                        <span>منصة طنين</span>
-                        <strong>إدارة المناحل بذكاء</strong>
-                    </div>
 
                     {/* User profile link */}
                     <Link
@@ -156,6 +195,7 @@ export default function WorkspaceLayout() {
                             color: 'inherit'
                         }}
                     >
+
                         <span className="avatar">
                             {userName.slice(0, 1)}
                         </span>
@@ -174,7 +214,10 @@ export default function WorkspaceLayout() {
 
                     {dataLoading ? (
 
-                        <div className="workspace-loading" role="status">
+                        <div
+                            className="workspace-loading"
+                            role="status"
+                        >
                             جارٍ تحميل المحتوى...
                         </div>
 
@@ -184,7 +227,10 @@ export default function WorkspaceLayout() {
                             className="workspace-unavailable"
                             role="alert"
                         >
-                            <span aria-hidden="true">⬡</span>
+
+                            <span aria-hidden="true">
+                                <CircleAlert size={32} />
+                            </span>
 
                             <h1>تعذر تحميل أو حفظ البيانات</h1>
 

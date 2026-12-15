@@ -1,18 +1,21 @@
 
+import {
+    Bell,
+    Pencil,
+    Clock,
+    Check
+} from 'lucide-react';
+
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAppData } from '../../context/appDataContext';
 
 import {
-    Badge,
     EmptyState,
-    PageTitle,
-    SearchBox
+    PageTitle
 } from '../../components/common/UI';
 
 import {
-    severityLabel,
-    followUpLabel,
     dateTimeText,
     findApiary,
     findHive,
@@ -20,25 +23,31 @@ import {
 } from './workspaceUtils';
 
 import './workspace.css';
+import './AlertsDesign.css';
 
 // Display and filter hive alerts.
 export function AlertsPage() {
+
     const [searchParams] = useSearchParams();
 
-    // Reset filters when a different shortcut is opened.
     return (
         <AlertList
             key={searchParams.toString()}
             searchParams={searchParams}
         />
     );
+
 }
 
 function AlertList({ searchParams }) {
+
     const { apiaries, alerts } = useAppData();
 
-    const [filter, setFilter] = useState('all');
-    const [severity, setSeverity] = useState('all');
+    const [filter, setFilter] = useState(
+        searchParams.get('status') === 'active'
+            ? 'active'
+            : 'all'
+    );
 
     const [apiaryFilter, setApiaryFilter] = useState(
         searchParams.get('apiaryId') || 'all'
@@ -52,22 +61,37 @@ function AlertList({ searchParams }) {
         searchParams.get('alertId') || ''
     );
 
-    const [search, setSearch] = useState(
-        searchParams.get('q') || ''
-    );
-
-    // Filter alerts by status, severity, location, and search.
+    // Filter alerts by status and location.
     const searched = alerts.filter(alert => {
-        const text = `${alert.title} ${alert.apiary} ${alert.hive}
-            ${alert.detail} ${alert.suggestedAction || ''}`;
+
+        const status = alertStatus(alert);
 
         return (
-            (filter === 'all' || alertStatus(alert) === filter) &&
-            (severity === 'all' || alert.severity === severity) &&
-            (apiaryFilter === 'all' || alert.apiaryId === apiaryFilter) &&
-            (!hiveFilter || alert.hiveId === hiveFilter) &&
-            text.includes(search.trim())
+
+            (
+                filter === 'all' ||
+                (
+                    filter === 'active' &&
+                    status !== 'resolved'
+                ) ||
+                (
+                    filter === 'resolved' &&
+                    status === 'resolved'
+                )
+            ) &&
+
+            (
+                apiaryFilter === 'all' ||
+                alert.apiaryId === apiaryFilter
+            ) &&
+
+            (
+                !hiveFilter ||
+                alert.hiveId === hiveFilter
+            )
+
         );
+
     });
 
     const current = alerts.find(
@@ -80,205 +104,182 @@ function AlertList({ searchParams }) {
             <PageTitle
                 eyebrow="المتابعة الميدانية"
                 title="التنبيهات"
-                description="راجع الحالة، افتح تفاصيلها، ثم سجل نتيجة الفحص الميداني."
+                description="تابع التنبيهات الواردة وسجّل نتائج الفحوصات الميدانية."
             />
 
-            {/* Search and filters */}
-            <div className="toolbar">
+            {/* Filters */}
+            <div className="alerts-toolbar">
 
-                <SearchBox
-                    value={search}
-                    onChange={setSearch}
-                    placeholder="ابحث في التنبيهات"
-                />
+                <div className="alerts-tabs">
 
-                <label className="filter-label">
-                    الخطورة
-
-                    <select
-                        className="app-select"
-                        value={severity}
-                        onChange={event =>
-                            setSeverity(event.target.value)
-                        }
+                    <button
+                        type="button"
+                        className={`alert-tab ${filter === 'all' ? 'is-active' : ''}`}
+                        onClick={() => setFilter('all')}
+                        aria-pressed={filter === 'all'}
                     >
-                        <option value="all">كل المستويات</option>
-                        <option value="high">مرتفع</option>
-                        <option value="medium">متوسط</option>
-                        <option value="low">منخفض</option>
-                    </select>
-                </label>
+                        الكل
+                    </button>
 
-                <label className="filter-label">
-                    الحالة
-
-                    <select
-                        className="app-select"
-                        value={filter}
-                        onChange={event =>
-                            setFilter(event.target.value)
-                        }
+                    <button
+                        type="button"
+                        className={`alert-tab ${filter === 'active' ? 'is-active' : ''}`}
+                        onClick={() => setFilter('active')}
+                        aria-pressed={filter === 'active'}
                     >
-                        <option value="all">كل الحالات</option>
-                        <option value="new">جديد</option>
-                        <option value="in_progress">قيد المعالجة</option>
-                        <option value="resolved">تمت المعالجة</option>
-                    </select>
-                </label>
+                        النشطة
+                    </button>
 
-                <label className="filter-label">
-                    المنحل
+                    <button
+                        type="button"
+                        className={`alert-tab ${filter === 'resolved' ? 'is-active' : ''}`}
+                        onClick={() => setFilter('resolved')}
+                        aria-pressed={filter === 'resolved'}
+                    >
+                        المغلقة
+                    </button>
+
+                </div>
+
+                <label className="alerts-apiary-filter">
 
                     <select
                         className="app-select"
+                        aria-label="اختيار المنحل"
                         value={apiaryFilter}
                         onChange={event => {
+
                             setApiaryFilter(event.target.value);
                             setHiveFilter('');
                             setSelected('');
+
                         }}
                     >
-                        <option value="all">كل المناحل</option>
+
+                        <option value="all">
+                            جميع المناحل
+                        </option>
 
                         {apiaries.map(apiary => (
+
                             <option
                                 key={apiary.id}
                                 value={apiary.id}
                             >
                                 {apiary.name}
                             </option>
+
                         ))}
 
                     </select>
+
                 </label>
 
             </div>
 
-            {/* Alert list */}
+            {/* Alert cards */}
             {searched.length > 0 ? (
 
-                <div className="alert-list">
+                <div className="alert-list alerts-redesign">
 
                     {searched.map(alert => {
+
                         const apiary = findApiary(apiaries, alert);
                         const hive = findHive(apiary, alert);
+
                         const status = alertStatus(alert);
+                        const isClosed = status === 'resolved';
+
+                        const cardClass = [
+                            'alert-card',
+                            isClosed ? 'alert-card--resolved' : '',
+                            selected === alert.id
+                                ? 'alert-card--selected'
+                                : ''
+                        ].filter(Boolean).join(' ');
 
                         return (
                             <article
-                                className={`alert-card alert-card--${alert.severity}`}
+                                className={cardClass}
                                 key={alert.id}
                             >
 
-                                <span className="alert-mark">!</span>
+                                <span
+                                    className="alert-mark"
+                                    aria-hidden="true"
+                                >
+                                    <Bell size={24} strokeWidth={1.8} />
+                                </span>
 
                                 <div className="alert-card__body">
 
-                                    <div className="alert-card__meta">
+                                    <h2>
+                                        رُصد صوت غير طبيعي
+                                    </h2>
 
-                                        <Badge tone={alert.severity}>
-                                            خطورة {severityLabel[alert.severity] || 'غير محددة'}
-                                        </Badge>
+                                    <small className="alert-location">
 
-                                        <Badge
-                                            tone={
-                                                status === 'resolved'
-                                                    ? 'healthy'
-                                                    : status === 'in_progress'
-                                                        ? 'warning'
-                                                        : 'neutral'
-                                            }
-                                        >
-                                            {followUpLabel[status]}
-                                        </Badge>
+                                        {apiary?.name ||
+                                            alert.apiary ||
+                                            'منحل غير محدد'}
 
-                                        <time>
-                                            {alert.date || dateTimeText(alert.createdAt)}
-                                        </time>
-
-                                    </div>
-
-                                    <h2>{alert.title}</h2>
-
-                                    <p>{alert.detail}</p>
-
-                                    <small>
-                                        {apiary?.name || alert.apiary || 'منحل غير محدد'}
                                         {' · '}
-                                        {hive?.name || alert.hive || 'خلية غير محددة'}
+
+                                        {hive?.name ||
+                                            alert.hive ||
+                                            'خلية غير محددة'}
+
                                     </small>
 
-                                    {/* Alert details */}
-                                    {selected === alert.id && (
-                                        <div className="alert-detail">
+                                    <time className="alert-time">
 
-                                            <strong>تفاصيل المتابعة</strong>
+                                        <Clock
+                                            size={14}
+                                            aria-hidden="true"
+                                        />
 
-                                            <p>
-                                                {alert.lastInspectionId
-                                                    ? 'تم تسجيل فحص مرتبط بهذا التنبيه.'
-                                                    : 'لم يسجل فحص لهذا التنبيه بعد.'}
+                                        {alert.date ||
+                                            dateTimeText(alert.createdAt)}
 
-                                                {alert.followUpNote
-                                                    ? ` ${alert.followUpNote}`
-                                                    : ''}
-                                            </p>
-
-                                            {alert.suggestedAction && (
-                                                <p>
-                                                    <strong>
-                                                        الإجراء المقترح:
-                                                    </strong>
-
-                                                    {' '}
-                                                    {alert.suggestedAction}
-                                                </p>
-                                            )}
-
-                                            {alert.lastInspectionId && (
-                                                <Link
-                                                    to={`/inspections?inspectionId=${alert.lastInspectionId}`}
-                                                >
-                                                    عرض سجل الفحص المرتبط ←
-                                                </Link>
-                                            )}
-
-                                        </div>
-                                    )}
+                                    </time>
 
                                 </div>
 
-                                {/* Alert actions */}
                                 <div className="alert-actions">
 
-                                    <button
-                                        className="app-button app-button--secondary"
-                                        onClick={() =>
-                                            setSelected(
-                                                selected === alert.id
-                                                    ? ''
-                                                    : alert.id
-                                            )
-                                        }
-                                    >
-                                        {selected === alert.id
-                                            ? 'إخفاء التفاصيل'
-                                            : 'تفاصيل التنبيه'}
-                                    </button>
+                                    {isClosed ? (
 
-                                    {status !== 'resolved' && (
+                                        <span className="alert-closed-label">
+
+                                            <Check
+                                                size={16}
+                                                aria-hidden="true"
+                                            />
+
+                                            مغلق
+
+                                        </span>
+
+                                    ) : (
+
                                         <Link
                                             className="app-button app-button--primary"
-                                            to={`/inspections?alertId=${alert.id}${apiary ? `&apiaryId=${apiary.id}` : ''}${hive ? `&hiveId=${hive.id}` : ''}`}
+                                            to={`/inspections?alertId=${encodeURIComponent(alert.id)}${apiary ? `&apiaryId=${encodeURIComponent(apiary.id)}` : ''}${hive ? `&hiveId=${encodeURIComponent(hive.id)}` : ''}`}
                                         >
-                                            ابدأ فحص الخلية
+
+                                            <Pencil size={16} />
+
+                                            تسجيل نتيجة الفحص
+
                                         </Link>
+
                                     )}
 
                                 </div>
 
                             </article>
                         );
+
                     })}
 
                 </div>
@@ -289,19 +290,24 @@ function AlertList({ searchParams }) {
                     title="لا توجد تنبيهات مطابقة"
                     text={
                         alerts.length
-                            ? 'غيّر البحث أو عوامل التصفية.'
-                            : 'لا توجد تنبيهات مطابقة.'
+                            ? 'غيّر عوامل التصفية.'
+                            : 'لا توجد تنبيهات مسجلة.'
                     }
                 />
 
             )}
 
-            {current && !searched.some(alert => alert.id === current.id) && (
+            {current && !searched.some(
+                alert => alert.id === current.id
+            ) && (
+
                 <p className="filter-hint">
                     التنبيه المطلوب لا يطابق عوامل التصفية الحالية.
                 </p>
+
             )}
 
         </div>
     );
+
 }

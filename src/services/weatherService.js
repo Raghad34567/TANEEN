@@ -49,7 +49,16 @@ export async function getWeather({ coordinates, signal }) {
         timezone: 'auto'
     }).toString();
 
-    const response = await fetch(url, { signal });
+    // Limit the API request to 10 seconds
+const timeoutSignal = AbortSignal.timeout(10000);
+
+const requestSignal = signal
+? AbortSignal.any([signal, timeoutSignal])
+: timeoutSignal;
+
+const response = await fetch(url, {
+signal: requestSignal
+});
 
     // Check the API response
     if (!response.ok) {

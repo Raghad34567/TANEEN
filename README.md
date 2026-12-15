@@ -43,7 +43,7 @@ If these values are missing, the contact form remains visible and displays a ser
 - Workspace data is saved in localStorage with a key based on the Firebase UID. It stays in that browser and origin and does not synchronize across devices. This is local organization, not secure database authorization; do not store sensitive data here.
 - Weather information is fetched from [Open-Meteo](https://open-meteo.com/) when coordinates are available. Network or coordinate errors are shown without fake fallback weather.
 - The contact form uses EmailJS and needs separate configuration.
-- If saved workspace data is invalid, the app reports an error instead of silently overwriting it. Back up the relevant `taneen-data-<UID>` value before clearing it to restore sample records.
+- If saved workspace data is invalid, the app reports an error instead of silently overwriting it. Back up the relevant `taneen-v2-data-<UID>` value before clearing it to restore sample records.
 
 ## Checks and deployment
 
