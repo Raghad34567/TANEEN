@@ -1,39 +1,80 @@
-/* Account page theme and mobile layout. */
-.auth-page.auth-page {
-  justify-items: center;
-  align-content: center;
+/* Account page theme and responsive layout. */
+
+.auth-page {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  min-height: 100vh;
   min-height: 100svh;
-  overflow-x: hidden;
-  overflow-y: auto;
+  place-items: center;
   padding: clamp(1rem, 4vh, 2rem);
+  background:
+    linear-gradient(
+      105deg,
+      rgb(8 16 10 / 64%),
+      rgb(22 39 18 / 83%)
+    ),
+    url('../../assets/images/background.webp') center / cover no-repeat;
 }
-.auth-page .auth-card {
+
+.auth-card {
   width: min(100%, 500px);
-  margin-inline: auto;
+  padding: clamp(1.5rem, 5vw, 2.5rem);
+  border: 1px solid rgb(248 196 30 / 35%);
+  border-radius: var(--radius-lg);
+  background: rgb(255 254 250 / 97%);
+  box-shadow: 0 28px 90px rgb(0 0 0 / 28%);
+  backdrop-filter: blur(10px);
 }
-.auth-page .auth-form input {
+
+.auth-form input:not([type="checkbox"]) {
   border-color: #dce5df;
 }
-.auth-page .auth-form input:focus {
+
+.auth-form input:not([type="checkbox"]):focus {
   border-color: var(--color-olive-green);
 }
-.auth-page .auth-options {
-  flex-wrap: wrap;
+
+.auth-password-field {
+  display: grid;
+  gap: 0.4rem;
 }
-.auth-page .auth-home-link:focus-visible,
-.auth-page .auth-text-button:focus-visible,
-.auth-page .auth-password-toggle:focus-visible {
-  outline: 3px solid var(--color-focus);
-  outline-offset: 3px;
+
+.auth-form .auth-password-control input {
+  padding-left: 3rem;
 }
+
+.auth-password-control input::placeholder {
+  direction: rtl;
+  text-align: right;
+}
+
+/* Responsive layout */
+
 @media (max-width: 600px) {
-  .auth-page.auth-page {
-    justify-items: center;
+  .auth-page {
     padding: 1rem;
   }
-  .auth-page .auth-card {
-    width: 100%;
-    max-width: 500px;
-    margin-inline: auto;
+
+  .auth-card {
+    padding: 1.5rem;
+  }
+
+  .auth-brand {
+    margin-bottom: 1rem;
+  }
+
+  .auth-brand img {
+    width: 56px;
+    height: 56px;
+  }
+
+  .auth-form {
+    gap: 0.9rem;
+    margin-top: 1.25rem;
+  }
+
+  .auth-description {
+    font-size: 0.9rem;
   }
 }

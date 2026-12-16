@@ -1,7 +1,14 @@
+// Manage apiaries and their related records.
 
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAppData } from '../../context/appDataContext';
+
+import {
+    Boxes,
+    MapPin,
+    Trash2
+} from 'lucide-react';
 
 import {
     Badge,
@@ -62,7 +69,6 @@ function ApiaryForm({ initial, onSave, onClose }) {
                 }
             }}
         >
-
             <form
                 ref={dialogRef}
                 role="dialog"
@@ -154,13 +160,13 @@ function ApiaryForm({ initial, onSave, onClose }) {
                 </div>
 
             </form>
-
         </div>
     );
 }
 
 // Display and manage apiaries.
 export function ApiariesPage() {
+
     const {
         apiaries,
         setApiaries,
@@ -176,9 +182,9 @@ export function ApiariesPage() {
     );
 
     const query = searchParams.toString();
+
     const [previousQuery, setPreviousQuery] = useState(query);
 
-    // Open the add form when following a new shortcut.
     if (query !== previousQuery) {
         setPreviousQuery(query);
 
@@ -187,12 +193,11 @@ export function ApiariesPage() {
         }
     }
 
-    // Filter apiaries by name or location.
     const filtered = apiaries.filter(apiary =>
         `${apiary.name} ${apiary.location}`.includes(search.trim())
     );
 
-    // Save only the editable apiary fields.
+    // Save the apiary details.
     function save(record) {
         const { name, location, coordinates } = record;
 
@@ -225,6 +230,7 @@ export function ApiariesPage() {
 
     // Remove the apiary and its related records.
     function remove(apiary) {
+
         if (!window.confirm(
             `حذف ${apiary.name} وخلاياه وسجلاتها المرتبطة؟`
         )) {
@@ -261,7 +267,6 @@ export function ApiariesPage() {
                 }
             />
 
-            {/* Search apiaries */}
             <div className="toolbar">
 
                 <SearchBox
@@ -282,6 +287,7 @@ export function ApiariesPage() {
                 <div className="apiary-grid">
 
                     {filtered.map(apiary => (
+
                         <article
                             className="apiary-card"
                             key={apiary.id}
@@ -290,7 +296,7 @@ export function ApiariesPage() {
                             <div className="apiary-card__top">
 
                                 <span className="apiary-card__icon">
-                                    ⬡
+                                    <Boxes size={26} />
                                 </span>
 
                                 <Badge tone="healthy">
@@ -302,7 +308,7 @@ export function ApiariesPage() {
                             <h2>{apiary.name}</h2>
 
                             <p className="apiary-card__location">
-                                ⌖ {apiary.location}
+                                <MapPin size={16} /> {apiary.location}
                             </p>
 
                             <div className="apiary-card__metrics">
@@ -327,7 +333,6 @@ export function ApiariesPage() {
 
                             </div>
 
-                            {/* Apiary actions */}
                             <div className="apiary-card__actions">
 
                                 <Link
@@ -349,12 +354,13 @@ export function ApiariesPage() {
                                     onClick={() => remove(apiary)}
                                     aria-label={`حذف ${apiary.name}`}
                                 >
-                                    ⌫
+                                    <Trash2 size={18} />
                                 </button>
 
                             </div>
 
                         </article>
+
                     ))}
 
                 </div>
@@ -386,8 +392,8 @@ export function ApiariesPage() {
 
             )}
 
-            {/* Add or edit form */}
             {form !== null && (
+
                 <ApiaryForm
                     initial={form.id ? form : null}
                     onSave={save}
@@ -396,6 +402,7 @@ export function ApiariesPage() {
                         setSearchParams({});
                     }}
                 />
+
             )}
 
         </div>

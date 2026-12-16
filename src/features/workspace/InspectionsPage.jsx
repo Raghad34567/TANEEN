@@ -1,7 +1,8 @@
 
+// Manage field inspections and related alerts.
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-
+import { Bell, Filter, Trash2 } from 'lucide-react';
 import { useAppData } from '../../context/appDataContext';
 import { useAuth } from '../../context/authContext';
 import { useDialog } from '../../components/common/useDialog';
@@ -9,8 +10,7 @@ import { useDialog } from '../../components/common/useDialog';
 import {
     Badge,
     EmptyState,
-    PageTitle,
-    SearchBox
+    PageTitle
 } from '../../components/common/UI';
 
 import {
@@ -23,12 +23,13 @@ import {
 
 import {
     afterInspectionDeletion,
-    latestInspection
+    latestInspection,
+    effectiveHiveStatus
 } from '../../data/workspaceData';
 
 import './workspace.css';
 
-// Display the details of an inspection.
+// Display inspection details.
 function InspectionDetails({ record, onClose }) {
     const dialogRef = useDialog(onClose);
 
@@ -42,7 +43,6 @@ function InspectionDetails({ record, onClose }) {
                 }
             }}
         >
-
             <section
                 ref={dialogRef}
                 tabIndex={-1}
@@ -51,7 +51,6 @@ function InspectionDetails({ record, onClose }) {
                 aria-modal="true"
                 aria-labelledby="inspection-detail-title"
             >
-
                 <button
                     type="button"
                     className="modal-close"
@@ -70,23 +69,15 @@ function InspectionDetails({ record, onClose }) {
                 </h2>
 
                 <dl className="inspection-detail-grid">
-
                     <div>
-                        <dt>سبب الفحص</dt>
-                        <dd>{record.reason || 'غير محدد'}</dd>
-                    </div>
-
-                    <div>
-                        <dt>نتيجة الخلية</dt>
+                        <dt>المشكلة</dt>
                         <dd>
-                            {hiveStatusLabel[record.cellStatus] ||
-                                record.result ||
-                                'غير محددة'}
+                            {record.reason || 'غير محددة'}
                         </dd>
                     </div>
 
                     <div>
-                        <dt>حالة المتابعة</dt>
+                        <dt>حالة التنبيه بعد الفحص</dt>
                         <dd>
                             {followUpLabel[record.followUpStatus] ||
                                 'غير محددة'}
@@ -95,28 +86,31 @@ function InspectionDetails({ record, onClose }) {
 
                     <div>
                         <dt>الفاحص</dt>
-                        <dd>{record.inspector || 'النحّال'}</dd>
+                        <dd>
+                            {record.inspector || 'النحّال'}
+                        </dd>
                     </div>
-
                 </dl>
 
                 <h3>الإجراء المتخذ</h3>
-                <p>{record.action || 'لم يذكر إجراء.'}</p>
+                <p>
+                    {record.action || 'لم يذكر إجراء.'}
+                </p>
 
                 <h3>ملاحظات الفحص</h3>
-                <p>{record.notes || 'لا توجد ملاحظات.'}</p>
+                <p>
+                    {record.notes || 'لا توجد ملاحظات.'}
+                </p>
 
                 {record.alertId && (
                     <Link
                         className="app-button app-button--secondary"
-                        to={`/alerts?alertId=${record.alertId}`}
+                        to={`/alerts?alertId=${encodeURIComponent(record.alertId)}`}
                     >
                         فتح التنبيه المرتبط ←
                     </Link>
                 )}
-
             </section>
-
         </div>
     );
 }
@@ -134,14 +128,11 @@ export function InspectionsPage() {
 
     const [searchParams, setSearchParams] = useSearchParams();
 
-    // Search and filter state.
-    const [search, setSearch] = useState('');
     const [apiaryFilter, setApiaryFilter] = useState('all');
-    const [hiveFilter, setHiveFilter] = useState('all');
-    const [statusFilter, setStatusFilter] = useState('all');
-    const [dateFilter, setDateFilter] = useState('');
 
-    // Read the requested alert or inspection.
+    const [statusFilter, setStatusFilter] = useState('all');
+
+    // Find the requested alert.
     const requestedAlert = alerts.find(
         item => item.id === searchParams.get('alertId')
     );
@@ -150,41 +141,27 @@ export function InspectionsPage() {
         item => item.id === searchParams.get('inspectionId')
     );
 
-    const openForm = !requestedInspection && (
-        searchParams.has('alertId') ||
-        searchParams.has('hiveId') ||
-        searchParams.has('apiaryId') ||
-        searchParams.get('new') === '1'
+    const openForm = !requestedInspection && Boolean(
+        requestedAlert &&
+        alertStatus(requestedAlert) !== 'resolved' &&
+        apiaries.some(apiary =>
+            apiary.id === requestedAlert.apiaryId &&
+            apiary.hives.some(hive =>
+                hive.id === requestedAlert.hiveId
+            )
+        )
     );
 
-    // Inspection form state.
     const [showForm, setShowForm] = useState(openForm);
+
     const [success, setSuccess] = useState('');
+
     const [savedRecord, setSavedRecord] = useState(null);
+
     const [error, setError] = useState('');
 
     const [detail, setDetail] = useState(
         requestedInspection || null
-    );
-
-    const [apiaryId, setApiaryId] = useState(
-        requestedAlert?.apiaryId ||
-        searchParams.get('apiaryId') ||
-        ''
-    );
-
-    const [hiveId, setHiveId] = useState(
-        requestedAlert?.hiveId ||
-        searchParams.get('hiveId') ||
-        ''
-    );
-
-    const [alertId, setAlertId] = useState(
-        requestedAlert?.id || ''
-    );
-
-    const [reason, setReason] = useState(
-        requestedAlert?.title || ''
     );
 
     const [today] = useState(() =>
@@ -195,74 +172,28 @@ export function InspectionsPage() {
 
     const [previousQuery, setPreviousQuery] = useState(query);
 
-    // Refresh the form when a different shortcut is opened.
+    // Refresh the form when following another alert.
     if (query !== previousQuery) {
         setPreviousQuery(query);
-
-        if (query) {
-            setDetail(requestedInspection || null);
-
-            setApiaryId(
-                requestedAlert?.apiaryId ||
-                searchParams.get('apiaryId') ||
-                ''
-            );
-
-            setHiveId(
-                requestedAlert?.hiveId ||
-                searchParams.get('hiveId') ||
-                ''
-            );
-
-            setAlertId(requestedAlert?.id || '');
-            setReason(requestedAlert?.title || '');
-            setShowForm(openForm);
-            setError('');
-        }
+        setDetail(requestedInspection || null);
+        setShowForm(openForm);
+        setError('');
     }
 
-    // Find the selected apiary and alert.
-    const selectedApiary = apiaries.find(
-        item => item.id === apiaryId
-    );
+    const linkedAlert = requestedAlert;
 
-    const linkedAlert = alerts.find(
-        item => item.id === alertId
-    );
-
-    const filteredHives = selectedApiary?.hives || [];
-
-    // Find active alerts for the selected hive.
-    const matchingAlerts = alerts.filter(alert =>
-        alertStatus(alert) !== 'resolved' &&
-        alert.apiaryId === apiaryId &&
-        alert.hiveId === hiveId
-    );
-
-    // Filter and sort inspection records.
+    // Filter and sort inspections.
     const list = inspections
-        .filter(item => {
-            const text = `${item.apiary} ${item.hive}
-                ${item.inspector} ${item.reason || ''}
-                ${item.action || ''}`;
-
-            return (
-                text.includes(search.trim()) &&
-                (
-                    apiaryFilter === 'all' ||
-                    item.apiaryId === apiaryFilter
-                ) &&
-                (
-                    hiveFilter === 'all' ||
-                    item.hiveId === hiveFilter
-                ) &&
-                (
-                    statusFilter === 'all' ||
-                    (item.followUpStatus || 'in_progress') === statusFilter
-                ) &&
-                (!dateFilter || item.date === dateFilter)
-            );
-        })
+        .filter(item =>
+            (
+                apiaryFilter === 'all' ||
+                item.apiaryId === apiaryFilter
+            ) &&
+            (
+                statusFilter === 'all' ||
+                (item.followUpStatus || 'in_progress') === statusFilter
+            )
+        )
         .sort((a, b) =>
             String(b.date).localeCompare(String(a.date))
         );
@@ -277,79 +208,101 @@ export function InspectionsPage() {
         const data = new FormData(event.currentTarget);
 
         const apiary = apiaries.find(
-            item => item.id === data.get('apiaryId')
+            item => item.id === linkedAlert?.apiaryId
         );
 
         const hive = apiary?.hives.find(
-            item => item.id === data.get('hiveId')
+            item => item.id === linkedAlert?.hiveId
         );
 
         if (!apiary || !hive) {
-            setError('اختر المنحل والخلية التابعة له.');
+            setError(
+                'تعذر تحديد المنحل والخلية المرتبطين بالتنبيه.'
+            );
             return;
         }
 
-        const selectedAlertId = String(
-            data.get('alertId') || ''
-        );
+        const selectedAlertId = linkedAlert?.id || '';
 
         const selectedAlert = alerts.find(
             item => item.id === selectedAlertId
         );
 
-        // Check that the alert belongs to the selected hive.
+        // Validate the linked alert.
         if (
-            selectedAlertId &&
-            (
-                !selectedAlert ||
-                alertStatus(selectedAlert) === 'resolved' ||
-                selectedAlert.apiaryId !== apiary.id ||
-                selectedAlert.hiveId !== hive.id
-            )
+            !selectedAlertId ||
+            !selectedAlert ||
+            alertStatus(selectedAlert) === 'resolved' ||
+            selectedAlert.apiaryId !== apiary.id ||
+            selectedAlert.hiveId !== hive.id
         ) {
             setError(
-                'التنبيه المحدد لا يرتبط بالمنحل والخلية المختارين.'
+                'التنبيه المرتبط بالفحص غير متاح.'
             );
-
             return;
         }
+
+        const problem = String(
+            data.get('problem') || ''
+        ).trim();
 
         const action = String(
             data.get('action') || ''
         ).trim();
 
-        if (!action) {
-            setError('اكتب الإجراء الذي اتخذته ميدانيًا.');
-            return;
-        }
-
         const followUpStatus = String(
-            data.get('followUpStatus')
-        );
-
-        const cellStatus = String(
-            data.get('cellStatus')
+            data.get('followUpStatus') || ''
         );
 
         const date = String(
             data.get('date') || ''
         );
 
-        const inspectionReason = String(
-            data.get('reason') || ''
+        const notes = String(
+            data.get('notes') || ''
         ).trim();
 
-        // Validate the inspection date and result.
+        if (!problem) {
+            setError(
+                'اكتب المشكلة التي اكتشفتها أثناء الفحص.'
+            );
+            return;
+        }
+
+        if (!action) {
+            setError(
+                'اكتب الإجراء الذي اتخذته ميدانيًا.'
+            );
+            return;
+        }
+
         if (
             !date ||
             date > today ||
-            !inspectionReason ||
-            !hiveStatusLabel[cellStatus] ||
             !['in_progress', 'resolved'].includes(followUpStatus)
         ) {
-            setError('تحقق من تاريخ الفحص وسببه ونتيجته.');
+            setError(
+                'تحقق من تاريخ الفحص وحالة التنبيه.'
+            );
             return;
         }
+
+        // Calculate the hive status after updating the alert.
+        const updatedAlerts = alerts.map(alert =>
+            alert.id === selectedAlertId
+                ? {
+                    ...alert,
+                    status: followUpStatus,
+                    followUpStatus
+                }
+                : alert
+        );
+
+        const cellStatus = effectiveHiveStatus(
+            hive,
+            updatedAlerts,
+            apiary.id
+        );
 
         // Create the inspection record.
         const record = {
@@ -358,55 +311,25 @@ export function InspectionsPage() {
             apiary: apiary.name,
             hiveId: hive.id,
             hive: hive.name,
-            alertId: selectedAlertId || null,
+            alertId: selectedAlertId,
             date,
             inspector: user?.name || 'النحّال',
-            reason: inspectionReason,
+            reason: problem,
             action,
-            notes: String(data.get('notes') || '').trim(),
+            notes,
             cellStatus,
             result: hiveStatusLabel[cellStatus],
             followUpStatus
         };
 
         // Save the inspection and update related records.
-        updateWorkspace(old => {
+        const saved = updateWorkspace(old => {
+
             const inspections = [
                 record,
                 ...old.inspections
             ];
 
-            const latest = latestInspection(
-                inspections.filter(item =>
-                    item.apiaryId === apiary.id &&
-                    item.hiveId === hive.id
-                )
-            );
-
-            // Update the hive using its latest inspection.
-            const apiaries = old.apiaries.map(item => {
-
-                if (
-                    item.id !== apiary.id ||
-                    latest?.id !== record.id
-                ) {
-                    return item;
-                }
-
-                return {
-                    ...item,
-                    hives: item.hives.map(current =>
-                        current.id === hive.id
-                            ? {
-                                ...current,
-                                status: cellStatus
-                            }
-                            : current
-                    )
-                };
-            });
-
-            // Update the related alert.
             const alerts = old.alerts.map(alert => {
 
                 if (alert.id !== record.alertId) {
@@ -414,8 +337,8 @@ export function InspectionsPage() {
                 }
 
                 const last = latestInspection(
-                    inspections.filter(
-                        item => item.alertId === alert.id
+                    inspections.filter(item =>
+                        item.alertId === alert.id
                     )
                 );
 
@@ -426,32 +349,66 @@ export function InspectionsPage() {
                     lastInspectionId: last.id,
                     followUpNote: last.action
                 };
+
             });
+
+            // Automatically update the hive status.
+            const apiaries = old.apiaries.map(item => ({
+                ...item,
+                hives: item.hives.map(current => ({
+                    ...current,
+                    status: effectiveHiveStatus(
+                        current,
+                        alerts,
+                        item.id
+                    )
+                }))
+            }));
+
+            const savedHive = apiaries
+                .find(item => item.id === record.apiaryId)
+                ?.hives.find(item =>
+                    item.id === record.hiveId
+                );
+
+            const savedStatus =
+                savedHive?.status || 'healthy';
+
+            const savedInspections = inspections.map(item =>
+                item.id === record.id
+                    ? {
+                        ...item,
+                        cellStatus: savedStatus,
+                        result: hiveStatusLabel[savedStatus]
+                    }
+                    : item
+            );
 
             return {
                 apiaries,
                 alerts,
-                inspections
+                inspections: savedInspections
             };
+
         });
 
-        // Show success and clear the form.
+        if (!saved) {
+            return;
+        }
+
         setSuccess(
-            'حُفظ الفحص وربط بسجل الخلية' +
-            (record.alertId ? ' والتنبيه.' : '.')
+            'حُفظت نتيجة الفحص وربطت بالتنبيه والخلية.'
         );
 
         setSavedRecord(record);
         setShowForm(false);
-        setReason('');
         setSearchParams({});
-        setApiaryId('');
-        setHiveId('');
-        setAlertId('');
+
     }
 
-    // Delete the inspection and update related records.
+    // Delete an inspection.
     function deleteInspection(record) {
+
         if (!window.confirm('حذف سجل الفحص؟')) {
             return;
         }
@@ -463,184 +420,76 @@ export function InspectionsPage() {
         setDetail(null);
         setSavedRecord(null);
         setSuccess('');
+
     }
 
     return (
         <div className="page-stack">
 
             <PageTitle
-                eyebrow="صحة الخلايا"
                 title="سجل الفحوصات"
                 description="وثّق الفحوصات الميدانية ونتائجها والإجراءات المتخذة."
-                action={
-                    <button
-                        className="app-button app-button--primary"
-                        onClick={() =>
-                            setShowForm(value => !value)
-                        }
-                    >
-                        ＋ تسجيل فحص
-                    </button>
-                }
             />
 
             {/* Inspection form */}
-            {showForm && (
+            {showForm && openForm && (
+
                 <form
+                    key={linkedAlert.id}
                     className="inspection-form"
                     onSubmit={saveInspection}
                 >
 
-                    <div className="inspection-guidance">
-
-                        <strong>فحص ميداني</strong>
-
-                        <p>
-                            يتطلب هذا التنبيه فحص الخلية ميدانيًا.
-                            توجّه إلى موقع المنحل، وافحص الخلية المعنية،
-                            ثم سجّل ملاحظاتك ونتيجة الفحص حتى تتمكن
-                            من متابعة حالتها واتخاذ الإجراء المناسب.
-                        </p>
-
-                    </div>
-
                     <div className="form-grid">
 
-                        <label className="form-field">
-                            المنحل
+                        <label className="form-field form-field--wide">
 
-                            <select
-                                className="app-select"
-                                name="apiaryId"
-                                value={apiaryId}
-                                onChange={event => {
-                                    setApiaryId(event.target.value);
-                                    setHiveId('');
-                                    setAlertId('');
-                                    setReason('');
-                                }}
+                            المشكلة
+
+                            <input
+                                className="app-input"
+                                name="problem"
                                 required
-                            >
+                                placeholder="اكتب المشكلة التي اكتشفتها أثناء الفحص..."
+                            />
 
-                                <option value="">اختر المنحل</option>
+                        </label>
 
-                                {apiaries.map(apiary => (
-                                    <option
-                                        key={apiary.id}
-                                        value={apiary.id}
-                                    >
-                                        {apiary.name}
-                                    </option>
-                                ))}
+                        <label className="form-field form-field--wide">
 
-                            </select>
+                            الإجراء المتخذ
+
+                            <input
+                                className="app-input"
+                                name="action"
+                                required
+                                placeholder="اكتب الإجراء الذي اتخذته لمعالجة المشكلة..."
+                            />
+
                         </label>
 
                         <label className="form-field">
-                            الخلية
+
+                            حالة التنبيه بعد الفحص
 
                             <select
                                 className="app-select"
-                                name="hiveId"
-                                value={hiveId}
-                                onChange={event => {
-                                    setHiveId(event.target.value);
-                                    setAlertId('');
-                                    setReason('');
-                                }}
-                                required
-                                disabled={!selectedApiary}
+                                name="followUpStatus"
+                                defaultValue="in_progress"
                             >
-
-                                <option value="">اختر الخلية</option>
-
-                                {filteredHives.map(hive => (
-                                    <option
-                                        key={hive.id}
-                                        value={hive.id}
-                                    >
-                                        {hive.name}
-                                    </option>
-                                ))}
-
-                            </select>
-                        </label>
-
-                        <label className="form-field">
-                            التنبيه المرتبط (اختياري)
-
-                            <select
-                                className="app-select"
-                                name="alertId"
-                                value={alertId}
-                                onChange={event => {
-                                    setAlertId(event.target.value);
-
-                                    const alert = alerts.find(
-                                        item => item.id === event.target.value
-                                    );
-
-                                    setReason(alert?.title || '');
-                                }}
-                            >
-
-                                <option value="">
-                                    لا يوجد تنبيه مرتبط
+                                <option value="in_progress">
+                                    قيد المعالجة
                                 </option>
 
-                                {matchingAlerts.map(alert => (
-                                    <option
-                                        key={alert.id}
-                                        value={alert.id}
-                                    >
-                                        {alert.title}
-                                    </option>
-                                ))}
-
-                                {linkedAlert &&
-                                    !matchingAlerts.some(
-                                        alert => alert.id === linkedAlert.id
-                                    ) && (
-                                        <option value={linkedAlert.id}>
-                                            {linkedAlert.title}
-                                        </option>
-                                    )}
-
-                            </select>
-                        </label>
-
-                        <label className="form-field">
-                            سبب الفحص
-
-                            <select
-                                className="app-select"
-                                name="reason"
-                                value={reason}
-                                onChange={event =>
-                                    setReason(event.target.value)
-                                }
-                                required
-                            >
-
-                                <option value="">اختر السبب</option>
-                                <option>فحص دوري</option>
-                                <option>متابعة حالة الخلية</option>
-                                <option>تغير في نشاط الخلية</option>
-
-                                {linkedAlert && (
-                                    <option value={linkedAlert.title}>
-                                        {linkedAlert.title}
-                                    </option>
-                                )}
-
-                                <option value="سبب آخر">
-                                    سبب آخر
+                                <option value="resolved">
+                                    تمت المعالجة
                                 </option>
-
                             </select>
+
                         </label>
 
                         <label className="form-field">
+
                             تاريخ الفحص
 
                             <input
@@ -651,90 +500,29 @@ export function InspectionsPage() {
                                 max={today}
                                 required
                             />
+
                         </label>
 
                         <label className="form-field form-field--wide">
-                            الإجراء المتخذ
 
-                            <input
-                                className="app-input"
-                                name="action"
-                                required
-                                placeholder="مثال: تم توفير تغذية إضافية وتحديد موعد للمتابعة"
-                            />
-                        </label>
-
-                        <label className="form-field">
-                            نتيجة الخلية بعد الفحص
-
-                            <select
-                                className="app-select"
-                                name="cellStatus"
-                                defaultValue="healthy"
-                            >
-                                <option value="healthy">مستقرة</option>
-                                <option value="warning">تحتاج متابعة</option>
-                                <option value="attention">تتطلب تدخلًا</option>
-                            </select>
-                        </label>
-
-                        {linkedAlert ? (
-
-                            <label className="form-field">
-                                حالة التنبيه بعد الفحص
-
-                                <select
-                                    className="app-select"
-                                    name="followUpStatus"
-                                    defaultValue="in_progress"
-                                >
-                                    <option value="in_progress">
-                                        قيد المعالجة
-                                    </option>
-
-                                    <option value="resolved">
-                                        تمت المعالجة
-                                    </option>
-                                </select>
-                            </label>
-
-                        ) : (
-
-                            <label className="form-field">
-                                حالة المتابعة
-
-                                <select
-                                    className="app-select"
-                                    name="followUpStatus"
-                                    defaultValue="in_progress"
-                                >
-                                    <option value="in_progress">
-                                        تحتاج متابعة
-                                    </option>
-
-                                    <option value="resolved">
-                                        اكتملت
-                                    </option>
-                                </select>
-                            </label>
-
-                        )}
-
-                        <label className="form-field form-field--wide">
                             ملاحظات الفحص
 
                             <textarea
                                 className="app-textarea"
                                 name="notes"
                                 rows="4"
-                                placeholder="سجّل ما لاحظته أثناء الفحص…"
+                                placeholder="سجّل ما لاحظته أثناء الفحص..."
                             />
+
                         </label>
 
                     </div>
 
                     {error && (
-                        <p className="form-error" role="alert">
+                        <p
+                            className="form-error"
+                            role="alert"
+                        >
                             {error}
                         </p>
                     )}
@@ -763,10 +551,11 @@ export function InspectionsPage() {
                     </div>
 
                 </form>
+
             )}
 
-            {/* Success message */}
             {success && (
+
                 <div
                     className="success-message"
                     role="status"
@@ -779,14 +568,20 @@ export function InspectionsPage() {
                         <button
                             type="button"
                             className="auth-text-button"
-                            onClick={() => setDetail(savedRecord)}
+                            onClick={() =>
+                                setDetail(
+                                    inspections.find(item =>
+                                        item.id === savedRecord?.id
+                                    ) || savedRecord
+                                )
+                            }
                         >
                             عرض الفحص
                         </button>
 
                         {savedRecord?.alertId && (
                             <Link
-                                to={`/alerts?alertId=${savedRecord.alertId}`}
+                                to={`/alerts?alertId=${encodeURIComponent(savedRecord.alertId)}`}
                             >
                                 العودة إلى التنبيه
                             </Link>
@@ -795,236 +590,230 @@ export function InspectionsPage() {
                     </span>
 
                 </div>
+
             )}
 
-            {/* Search and filters */}
-            <div className="toolbar">
+            {(!showForm || !openForm) && (
 
-                <SearchBox
-                    value={search}
-                    onChange={setSearch}
-                    placeholder="ابحث بالمنحل أو الخلية أو الإجراء"
-                />
+                <>
 
-                <label className="filter-label">
-                    المنحل
+                    {/* Filters */}
+                    <div className="alerts-toolbar">
 
-                    <select
-                        className="app-select"
-                        value={apiaryFilter}
-                        onChange={event => {
-                            setApiaryFilter(event.target.value);
-                            setHiveFilter('all');
-                        }}
-                    >
+                        <div className="alerts-tabs">
 
-                        <option value="all">كل المناحل</option>
-
-                        {apiaries.map(apiary => (
-                            <option
-                                key={apiary.id}
-                                value={apiary.id}
-                            >
-                                {apiary.name}
-                            </option>
-                        ))}
-
-                    </select>
-                </label>
-
-                <label className="filter-label">
-                    الخلية
-
-                    <select
-                        className="app-select"
-                        value={hiveFilter}
-                        onChange={event =>
-                            setHiveFilter(event.target.value)
-                        }
-                    >
-
-                        <option value="all">كل الخلايا</option>
-
-                        {apiaries
-                            .filter(apiary =>
-                                apiaryFilter === 'all' ||
-                                apiary.id === apiaryFilter
-                            )
-                            .flatMap(apiary =>
-                                apiary.hives.map(hive => (
-                                    <option
-                                        key={hive.id}
-                                        value={hive.id}
-                                    >
-                                        {hive.name}
-                                    </option>
-                                ))
-                            )}
-
-                    </select>
-                </label>
-
-                <label className="filter-label">
-                    المتابعة
-
-                    <select
-                        className="app-select"
-                        value={statusFilter}
-                        onChange={event =>
-                            setStatusFilter(event.target.value)
-                        }
-                    >
-                        <option value="all">كل الحالات</option>
-                        <option value="in_progress">تحتاج متابعة</option>
-                        <option value="resolved">مكتملة</option>
-                    </select>
-                </label>
-
-                <label className="filter-label">
-                    التاريخ
-
-                    <input
-                        className="app-input"
-                        type="date"
-                        value={dateFilter}
-                        onChange={event =>
-                            setDateFilter(event.target.value)
-                        }
-                    />
-                </label>
-
-            </div>
-
-            {/* Inspection records */}
-            {list.length > 0 ? (
-
-                <div className="table-wrap">
-
-                    <table>
-
-                        <thead>
-                            <tr>
-                                <th>التاريخ</th>
-                                <th>المنحل والخلية</th>
-                                <th>سبب الفحص</th>
-                                <th>الإجراء والنتيجة</th>
-                                <th>المتابعة</th>
-                                <th>تفاصيل</th>
-                            </tr>
-                        </thead>
-
-                        <tbody>
-
-                            {list.map(item => (
-                                <tr key={item.id}>
-
-                                    <td>
-                                        {dateText(item.date)}
-                                    </td>
-
-                                    <td>
-                                        <strong>{item.apiary}</strong>
-                                        <small>{item.hive}</small>
-                                    </td>
-
-                                    <td>
-                                        {item.reason || '—'}
-
-                                        {item.alertId && (
-                                            <small>
-                                                <Link
-                                                    to={`/alerts?alertId=${item.alertId}`}
-                                                >
-                                                    مرتبط بتنبيه ←
-                                                </Link>
-                                            </small>
-                                        )}
-                                    </td>
-
-                                    <td>
-                                        <span>
-                                            {item.action || item.notes || '—'}
-                                        </span>
-
-                                        <small>
-                                            {hiveStatusLabel[item.cellStatus] ||
-                                                item.result ||
-                                                '—'}
-                                        </small>
-                                    </td>
-
-                                    <td>
-                                        <Badge
-                                            tone={
-                                                item.followUpStatus === 'resolved'
-                                                    ? 'healthy'
-                                                    : 'warning'
-                                            }
-                                        >
-                                            {followUpLabel[item.followUpStatus] ||
-                                                'تحتاج متابعة'}
-                                        </Badge>
-                                    </td>
-
-                                    <td>
-
-                                        <div className="table-actions">
-
-                                            <button
-                                                className="app-button app-button--secondary"
-                                                onClick={() => setDetail(item)}
-                                            >
-                                                عرض السجل
-                                            </button>
-
-                                            <button
-                                                className="icon-action icon-action--danger"
-                                                onClick={() =>
-                                                    deleteInspection(item)
-                                                }
-                                                aria-label="حذف سجل الفحص"
-                                            >
-                                                ⌫
-                                            </button>
-
-                                        </div>
-
-                                    </td>
-
-                                </tr>
-                            ))}
-
-                        </tbody>
-
-                    </table>
-
-                </div>
-
-            ) : (
-
-                <EmptyState
-                    title="لا توجد فحوصات مطابقة"
-                    text={
-                        inspections.length
-                            ? 'غيّر البحث أو عوامل التصفية.'
-                            : 'سجّل أول فحص ميداني لبدء السجل.'
-                    }
-                    action={
-                        !inspections.length && (
                             <button
-                                className="app-button app-button--primary"
-                                onClick={() => setShowForm(true)}
+                                type="button"
+                                className={`alert-tab ${statusFilter === 'all' ? 'is-active' : ''}`}
+                                onClick={() => setStatusFilter('all')}
+                                aria-pressed={statusFilter === 'all'}
                             >
-                                تسجيل فحص
+                                الكل
                             </button>
-                        )
-                    }
-                />
+
+                            <button
+                                type="button"
+                                className={`alert-tab ${statusFilter === 'in_progress' ? 'is-active' : ''}`}
+                                onClick={() => setStatusFilter('in_progress')}
+                                aria-pressed={statusFilter === 'in_progress'}
+                            >
+                                قيد المعالجة
+                            </button>
+
+                            <button
+                                type="button"
+                                className={`alert-tab ${statusFilter === 'resolved' ? 'is-active' : ''}`}
+                                onClick={() => setStatusFilter('resolved')}
+                                aria-pressed={statusFilter === 'resolved'}
+                            >
+                                تمت المعالجة
+                            </button>
+
+                        </div>
+
+                        <label className="alerts-apiary-filter">
+
+                            <Filter size={18} />
+
+                            <span>المنحل</span>
+
+                            <select
+                                className="app-select"
+                                value={apiaryFilter}
+                                onChange={event =>
+                                    setApiaryFilter(event.target.value)
+                                }
+                            >
+
+                                <option value="all">
+                                    جميع المناحل
+                                </option>
+
+                                {apiaries.map(apiary => (
+                                    <option
+                                        key={apiary.id}
+                                        value={apiary.id}
+                                    >
+                                        {apiary.name}
+                                    </option>
+                                ))}
+
+                            </select>
+
+                        </label>
+
+                    </div>
+
+                    {/* Inspection records */}
+                    {list.length > 0 ? (
+
+                        <div className="table-wrap">
+
+                            <table>
+
+                                <thead>
+                                    <tr>
+                                        <th>التاريخ</th>
+                                        <th>المنحل والخلية</th>
+                                        <th>المشكلة</th>
+                                        <th>الإجراء المتخذ</th>
+                                        <th>المتابعة</th>
+                                        <th>تفاصيل</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody>
+
+                                    {list.map(item => (
+
+                                        <tr key={item.id}>
+
+                                            <td>
+                                                {dateText(item.date)}
+                                            </td>
+
+                                            <td>
+                                                <strong>
+                                                    {item.apiary}
+                                                </strong>
+
+                                                <small>
+                                                    {item.hive}
+                                                </small>
+                                            </td>
+
+                                            <td>
+                                                {item.reason || '—'}
+                                            </td>
+
+                                            <td>
+                                                {item.action ||
+                                                    item.notes ||
+                                                    '—'}
+                                            </td>
+
+                                            <td>
+
+                                                <Badge
+                                                    tone={
+                                                        item.followUpStatus === 'resolved'
+                                                            ? 'healthy'
+                                                            : 'warning'
+                                                    }
+                                                >
+                                                    {followUpLabel[item.followUpStatus] ||
+                                                        'تحتاج متابعة'}
+                                                </Badge>
+
+                                            </td>
+
+                                            <td>
+
+                                                <div className="table-actions">
+
+                                                    {item.alertId &&
+                                                        alerts.some(alert =>
+                                                            alert.id === item.alertId
+                                                        ) ? (
+
+                                                        <Link
+                                                            className="icon-action inspection-alert-link"
+                                                            to={`/alerts?alertId=${encodeURIComponent(item.alertId)}`}
+                                                            aria-label="عرض التنبيه المرتبط بالفحص"
+                                                            title="عرض التنبيه المرتبط بالفحص"
+                                                        >
+                                                            <Bell size={18} />
+                                                        </Link>
+
+                                                    ) : (
+
+                                                        <button
+                                                            type="button"
+                                                            className="icon-action inspection-alert-link"
+                                                            disabled
+                                                            title="التنبيه المرتبط غير متوفر"
+                                                            aria-label="التنبيه المرتبط غير متوفر"
+                                                        >
+                                                            <Bell size={18} />
+                                                        </button>
+
+                                                    )}
+
+                                                    <button
+                                                        type="button"
+                                                        className="icon-action icon-action--danger"
+                                                        onClick={() =>
+                                                            deleteInspection(item)
+                                                        }
+                                                        aria-label="حذف سجل الفحص"
+                                                    >
+                                                        <Trash2 size={18} />
+                                                    </button>
+
+                                                </div>
+
+                                            </td>
+
+                                        </tr>
+
+                                    ))}
+
+                                </tbody>
+
+                            </table>
+
+                        </div>
+
+                    ) : (
+
+                        <EmptyState
+                            title="لا توجد فحوصات مطابقة"
+                            text={
+                                inspections.length
+                                    ? 'غيّر عوامل التصفية.'
+                                    : 'تظهر هنا نتائج الفحوصات المسجلة من التنبيهات.'
+                            }
+                            action={
+                                !inspections.length && (
+                                    <Link
+                                        className="app-button app-button--primary"
+                                        to="/alerts"
+                                    >
+                                        عرض التنبيهات
+                                    </Link>
+                                )
+                            }
+                        />
+
+                    )}
+
+                </>
 
             )}
 
             {/* Inspection details dialog */}
             {detail && (
+
                 <InspectionDetails
                     record={detail}
                     onClose={() => {
@@ -1032,8 +821,10 @@ export function InspectionsPage() {
                         setSearchParams({});
                     }}
                 />
+
             )}
 
         </div>
     );
+
 }

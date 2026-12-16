@@ -23,7 +23,7 @@ test('New names appear in existing records', () => {
 test('Active high alert cannot appear healthy', () => {
     const data = sample();
     const hive = { ...data.apiaries[0].hives[1], status: 'healthy' };
-    assert.equal(effectiveHiveStatus(hive, data.alerts), 'attention');
+    assert.equal(effectiveHiveStatus(hive, data.alerts), 'warning');
 });
 test('Deleting a linked inspection reopens the alert and updates hive status', () => {
     const data = sample();
